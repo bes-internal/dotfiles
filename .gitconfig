@@ -5,3 +5,5 @@
 #	gpgsign = true
 [core]
 	autocrlf = false
+[init]
+	defaultBranch = main

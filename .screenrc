@@ -70,7 +70,6 @@ shell -$SHELL
 # Do not use xterm's alternative window buffer, it breaks scrollback (see bug #61195)
   termcapinfo xterm*|xs ti@:te=\E[2J
 
-
 # OTHER TERMINALS
 # ===============================================================
 
