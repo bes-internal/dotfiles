@@ -195,8 +195,10 @@ if [ -n "${BASH_VERSION:-}" ]; then
 		__ps1_jr=']'
 		PS0='${PS1:$((PS0time=\D{%s}, PS1calc=1, 0)):0}\e[38;5;238m'"${__ps1_screen}"'-> \D{%F %T} \D{%Z %s}\e[0m\n'
 
-		PS1="${PS1}"'\[\e[38;5;244m\]' # gray
+		PS1="${PS1}"'\[\e[38;5;238m\]' # darker gray for screen mark and finish arrow
 		PS1="${PS1}${__ps1_screen}"    # screen nesting indicator ('▒', '▒▒', ...)
+		PS1="${PS1}"'<- '              # command finish marker (aligns with '-> ' in PS0)
+		PS1="${PS1}"'\[\e[38;5;244m\]' # gray
 		PS1="${PS1}"'\D{%F %T} '       # date time
 		PS1="${PS1}"'\[\e[38;5;238m\]' # darker gray
 		PS1="${PS1}"'\D{%Z %s} '       # tz epoch
