@@ -1,3 +1,10 @@
+# Test for an interactive shell. There is no need to set anything
+# past this point for scp/sftp/rsync or non-interactive scripts.
+case $- in
+	*i*) ;;
+	*) return 0 2>/dev/null || exit 0 ;;
+esac
+
 ## Load the shell dotfiles, and then some:
 ## * ~/.path can be used to extend `$PATH`.
 ## * ~/.extra can be used for other settings you don’t want to commit.
@@ -9,119 +16,166 @@
 # this has already auto added to the .${SHELL}rc (done automatically by dfm):
 # . $HOME/.shellrc.load
 
-alias dfm="$HOME/dotfiles-main/dfm"
+alias dfm='"$HOME/dotfiles-main/dfm"'
 
-alias htop="nice -n -10 htop"
-alias ll="ls -l"
-alias gl="git log --decorate --pretty=format:\"%C(#9f97f3)%ai%Creset | %h | %s %C(auto)%d%Creset\" --graph --all"
-alias glh="PAGER='head -n 30' git log --decorate --pretty=format:\"%ai%Creset | %h | %s %C(auto)%d%Creset\" --graph --all"
+alias htop='nice -n -10 htop'
+alias ll='ls -AlFh'
+alias gl='git log --decorate --pretty=tformat:"%C(#9f97f3)%ai%Creset | %h | %s %C(auto)%d%Creset" --graph --all'
+alias glh='git --no-pager log -n 30 --decorate --pretty=tformat:"%C(#9f97f3)%ai%Creset | %h | %s %C(auto)%d%Creset" --graph --all'
 
-alias psmem="ps aux | head -1; ps aux | sort -rnk 4"
-alias historyclean="cat /dev/null > ~/.bash_history && history -c && history -w && exit"
+alias psmem='ps aux | head -1; ps aux | sort -rnk 4'
+alias historyclean='cat /dev/null > ~/.bash_history && history -c && history -w && exit'
 
 #################################################################
-export EDITOR=${EDITOR:-/bin/nano}
-export PAGER=${PAGER:-/usr/bin/less}
-#################################################################
-
-# get current branch in git repo
-function parse_git_branch() {
-	BRANCH=`git branch 2> /dev/null | sed -e '/^[^*]/d' -e 's/* \(.*\)/\1/'`
-	if [ ! "${BRANCH}" == "" ]
-	then
-		echo "git:${BRANCH}"
-	else
-		echo ""
+if [ -z "${EDITOR:-}" ]; then
+	if command -v nano >/dev/null 2>&1; then
+		EDITOR=nano
 	fi
-}
+fi
+if [ -n "${EDITOR:-}" ]; then
+	export EDITOR
+fi
 
-################################################################
+if [ -z "${PAGER:-}" ]; then
+	if command -v less >/dev/null 2>&1; then
+		PAGER=less
+	elif command -v more >/dev/null 2>&1; then
+		PAGER=more
+	fi
+fi
+if [ -n "${PAGER:-}" ]; then
+	export PAGER
+fi
+export LESS='-FRX'
+#################################################################
 
-# set window title
-case ${TERM} in
-        [aEkx]term*|rxvt*|gnome*|konsole*|interix|tmux*)
-                PS1='\[\033]0;\u@\h:\w\007\]'
-                ;;
-        screen*)
-                PS1='\[\033k\u@\h:\w\033\\\]'
-                ;;
-        *)
-                unset PS1
-                ;;
+# Set colorful PS1 and aliases only on colorful terminals.
+use_color=false
+case "${TERM:-}" in
+	''|dumb)
+		use_color=false
+		;;
+	*)
+		if command -v dircolors >/dev/null 2>&1; then
+			# Enable colors for ls, etc. Prefer ~/.dir_colors #64489
+			LS_COLORS=
+			if [ -f "$HOME/.dir_colors" ]; then
+				eval "$(dircolors -b "$HOME/.dir_colors")"
+			elif [ -f /etc/DIR_COLORS ]; then
+				eval "$(dircolors -b /etc/DIR_COLORS)"
+			else
+				eval "$(dircolors -b)"
+			fi
+			if [ -n "${LS_COLORS:-}" ]; then
+				use_color=true
+			else
+				unset LS_COLORS
+			fi
+		else
+			# Some systems (e.g. BSD & embedded) don't typically come with
+			# dircolors so we need to hardcode some terminals in here.
+			case "${TERM:-}" in
+				[aEkx]term*|rxvt*|gnome*|konsole*|screen*|tmux*|alacritty*|foot*|kitty*|wezterm*|cons25|*color)
+					use_color=true
+					;;
+			esac
+		fi
+		;;
 esac
 
-##########
+if [ "$use_color" = true ]; then
+	if ls --color=auto /dev/null >/dev/null 2>&1; then
+		alias ls='ls --color=auto'
+	elif ls -G /dev/null >/dev/null 2>&1; then
+		alias ls='ls -G'
+	fi
 
-# Set colorful PS1 only on colorful terminals.
-# dircolors --print-database uses its own built-in database
-# instead of using /etc/DIR_COLORS.  Try to use the external file
-# first to take advantage of user additions.
-# We run dircolors directly due to its changes in file syntax and
-# terminal name patching.
-use_color=false
-if type -P dircolors >/dev/null ; then
-        # Enable colors for ls, etc.  Prefer ~/.dir_colors #64489
-        LS_COLORS=
-        if [[ -f ~/.dir_colors ]] ; then
-                eval "$(dircolors -b ~/.dir_colors)"
-        elif [[ -f /etc/DIR_COLORS ]] ; then
-                eval "$(dircolors -b /etc/DIR_COLORS)"
-        else
-                eval "$(dircolors -b)"
-        fi
-        # Note: We always evaluate the LS_COLORS setting even when it's the
-        # default.  If it isn't set, then `ls` will only colorize by default
-        # based on file attributes and ignore extensions (even the compiled
-        # in defaults of dircolors). #583814
-        if [[ -n ${LS_COLORS:+set} ]] ; then
-                use_color=true
-        else
-                # Delete it if it's empty as it's useless in that case.
-                unset LS_COLORS
-        fi
-else
-        # Some systems (e.g. BSD & embedded) don't typically come with
-        # dircolors so we need to hardcode some terminals in here.
-        case ${TERM} in
-        [aEkx]term*|rxvt*|gnome*|konsole*|screen|tmux|cons25|*color) use_color=true;;
-        esac
+	if printf 'a\n' | grep --color=auto a >/dev/null 2>&1; then
+		alias grep='grep --color=auto'
+		alias egrep='grep -E --color=auto'
+		alias fgrep='grep -F --color=auto'
+	fi
+
+	if command -v ip >/dev/null 2>&1; then
+		alias ip='ip -c'
+	fi
 fi
 
-if ${use_color} ; then
+# Bash-specific window title and prompt (PS0/PS1)
+if [ -n "${BASH_VERSION:-}" ]; then
+	# Track GNU Screen nesting depth via unique $STY per screen session
+	# Medium shade '▒' per nesting level ('▒' in screen, '▒▒' in nested screen)
+	__ps1_screen=''
+	if [ -n "${STY:-}" ]; then
+		if [ "${__SCREEN_STY:-}" != "$STY" ]; then
+			__SCREEN_DEPTH=$(( ${__SCREEN_DEPTH:-0} + 1 ))
+			__SCREEN_STY="$STY"
+			export __SCREEN_DEPTH __SCREEN_STY
+		fi
+		__ps1_i=0
+		while [ "$__ps1_i" -lt "${__SCREEN_DEPTH:-1}" ]; do
+			__ps1_screen="${__ps1_screen}▒"
+			__ps1_i=$(( __ps1_i + 1 ))
+		done
+		__ps1_screen="${__ps1_screen} "
+		unset __ps1_i
+	else
+		unset __SCREEN_DEPTH __SCREEN_STY
+	fi
 
-        alias ls='ls --color=auto'
-        alias grep='grep --colour=auto'
-        alias egrep='grep -E --colour=auto'
-        alias fgrep='grep -F --colour=auto'
-        alias ip='ip -c'
+	# Detect SSH session (placed before hostname on the input line)
+	__ps1_ssh=''
+	__ps1_ssh_plain=''
+	if [ -n "${SSH_CONNECTION:-}" ] || [ -n "${SSH_CLIENT:-}" ] || [ -n "${SSH_TTY:-}" ]; then
+		__ps1_ssh='\[\033[01;33m\][ssh]\[\033[00m\] '
+		__ps1_ssh_plain='[ssh] '
+	fi
 
-# https://stackoverflow.com/a/66772796/4022466
-# PS0 extracts a substring of length 0 from PS1; as a side-effect it causes
-# the current time as epoch seconds to PS0time (no visible output in this case)
-PS0='\[${PS1:$((PS0time=\D{%s}, PS1calc=1, 0)):0}\]'
-# PS1 uses the same trick to calculate the time elapsed since PS0 was output.
-# It also expands the previous command's exit status ($?), the current time
-# and directory ($PWD rather than \w, which shortens your home directory path
-# prefix to "~") on the next line, and finally the actual prompt: 'user@host> '
-#PS1='\nSeconds: $((PS1calc ? \D{%s}-$PS0time : 0)) Status: $?\n\D{%T} ${PWD:PS1calc=0}\n\u@\h> '
+	# set window title
+	case "${TERM:-}" in
+		[aEkx]term*|rxvt*|gnome*|konsole*|interix|tmux*|alacritty*|foot*|kitty*|wezterm*)
+			PS1='\[\033]0;\u@\h:\w\007\]'
+			;;
+		screen*)
+			PS1='\[\033k\u@\h:\w\033\\\]'
+			;;
+		*)
+			PS1=''
+			;;
+	esac
 
-PS1+='\[\e[38;5;244m\]' # gray
-PS1+='\D{%F %T} '       # date time 
-PS1+='\[\e[38;5;238m\]' # gray but lighter
-PS1+='\D{%Z %s} '       # tz epoch  
-PS1+='?$? '		# exit status
-PS1+='elapsed: $((PS1calc ? \D{%s}-PS0time : 0))s \[${PWD:PS1calc=0:0}\]'
-PS1+='\[\e[0m\]  '      # end
-PS1+='$(parse_git_branch)'
-PS1+='\n'
-if [[ ${EUID} == 0 ]] ; then
- PS1+='\[\033[38;5;201m\]\h\[\033[01;34m\]:\w \$\[\033[00m\] '
-else
- PS1+='\[\033[01;32m\]\u@\h\[\033[01;34m\]:\w \$\[\033[00m\] '
+	if [ "$use_color" = true ]; then
+		# https://stackoverflow.com/a/66772796/4022466
+		# PS0 saves start epoch seconds to PS0time and prints the command start timestamp.
+		# Note: do NOT wrap PS0 in \[...\], as Readline only strips those in PS1.
+		PS0time=0
+		PS1calc=0
+		__ps1_j=0
+		__ps1_jl=' [jobs:'
+		__ps1_jr=']'
+		PS0='${PS1:$((PS0time=\D{%s}, PS1calc=1, 0)):0}\e[38;5;238m-> \D{%F %T} \D{%Z %s}\e[0m\n'
+
+		PS1="${PS1}"'\[\e[38;5;244m\]' # gray
+		PS1="${PS1}${__ps1_screen}"    # screen nesting indicator ('▒', '▒▒', ...)
+		PS1="${PS1}"'\D{%F %T} '       # date time
+		PS1="${PS1}"'\[\e[38;5;238m\]' # darker gray
+		PS1="${PS1}"'\D{%Z %s} '       # tz epoch
+		PS1="${PS1}"'\[\e[$(( $? ? 1 : 0 ));38;5;$(( $? ? 196 : 238 ))m\]?$?\[\e[0;38;5;238m\] ' # exit status (red on error)
+		PS1="${PS1}"'elapsed: $((${PS1calc:-0} ? \D{%s}-${PS0time:-0} : 0))s${PWD:PS1calc=0:0}'
+		PS1="${PS1}"'\[\e[38;5;214m\]${PWD:$((__ps1_j=\j, 0)):0}${__ps1_jl:0:__ps1_j?7:0}${__ps1_j/#0/}${__ps1_jr:0:__ps1_j?1:0}\[\e[0m\]' # jobs count when > 0
+		PS1="${PS1}"'\n'
+		if [ "${EUID:-$(id -u)}" -eq 0 ]; then
+			PS1="${PS1}${__ps1_ssh}"'\[\033[38;5;201m\]\h\[\033[01;34m\]:\w \$\[\033[00m\] '
+		else
+			PS1="${PS1}${__ps1_ssh}"'\[\033[01;32m\]\u@\h\[\033[01;34m\]:\w \$\[\033[00m\] '
+		fi
+	else
+		# show root@ when we don't have colors
+		PS1="${PS1}${__ps1_screen}${__ps1_ssh_plain}"'\u@\h \w \$ '
+	fi
+
+	unset __ps1_screen __ps1_ssh __ps1_ssh_plain
 fi
 
-else
-        # show root@ when we don't have colors
-        PS1+='\u@\h \w \$ '
-fi
+unset use_color
 #########################################################
