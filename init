@@ -1,20 +1,70 @@
-#!/bin/bash
-set -x
+#!/usr/bin/env bash
+set -euo pipefail
 
-rm -rf "$HOME"/dotfiles-main || true
-if command -v git &>/dev/null; then
-  git clone https://github.com/bes-internal/dotfiles.git "$HOME"/dotfiles-main
-else
-  wget https://github.com/bes-internal/dotfiles/archive/refs/heads/main.zip -O "$HOME"/dotfiles-main.zip
-  unzip -q "$HOME"/dotfiles-main.zip -d "$HOME"
-  rm "$HOME"/dotfiles-main.zip
-fi
+GIT_URL="https://github.com/bes-internal/dotfiles.git"
+TAR_URL="https://github.com/bes-internal/dotfiles/archive/refs/heads/main.tar.gz"
+ZIP_URL="https://github.com/bes-internal/dotfiles/archive/refs/heads/main.zip"
+TMP_DIR=""
 
-"$HOME"/dotfiles-main/dfm install -v
+cleanup() {
+  if [[ -n "${TMP_DIR:-}" ]]; then
+    rm -rf -- "$TMP_DIR"
+  fi
+}
 
-#shell=$(ps -p $$ -o comm=)
-#source "$HOME"/."$shell"rc
-#exec $SHELL -i
+download_archive() {
+  local url="$1"
+  local output="$2"
 
-# curl -fsSL https://xn--txe.net/init |bash -
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL "$url" -o "$output"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -q "$url" -O "$output"
+  else
+    echo "Error: neither curl nor wget is installed." >&2
+    return 1
+  fi
+}
 
+main() {
+  local home_dir="${HOME:?HOME is not set}"
+  local target_dir="${home_dir}/dotfiles-main"
+
+  if ! command -v perl >/dev/null 2>&1; then
+    echo "Error: perl is required to run dfm." >&2
+    exit 1
+  fi
+
+  TMP_DIR="$(mktemp -d "${home_dir}/.dotfiles-init.XXXXXX")"
+  trap cleanup EXIT
+
+  if command -v git >/dev/null 2>&1; then
+    git clone "$GIT_URL" "${TMP_DIR}/dotfiles-main"
+  elif command -v tar >/dev/null 2>&1 && command -v gzip >/dev/null 2>&1; then
+    download_archive "$TAR_URL" "${TMP_DIR}/dotfiles.tar.gz"
+    tar -xzf "${TMP_DIR}/dotfiles.tar.gz" -C "$TMP_DIR"
+  elif command -v unzip >/dev/null 2>&1; then
+    download_archive "$ZIP_URL" "${TMP_DIR}/dotfiles.zip"
+    unzip -q "${TMP_DIR}/dotfiles.zip" -d "$TMP_DIR"
+  else
+    echo "Error: git, tar+gzip, or unzip is required to download dotfiles." >&2
+    exit 1
+  fi
+
+  if [[ ! -d "${TMP_DIR}/dotfiles-main" ]]; then
+    echo "Error: expected directory '${TMP_DIR}/dotfiles-main' was not created." >&2
+    exit 1
+  fi
+
+  rm -rf -- "$target_dir"
+  mv -- "${TMP_DIR}/dotfiles-main" "$target_dir"
+
+  chmod +x "${target_dir}/dfm"
+  "${target_dir}/dfm" install --verbose
+
+  echo "Dotfiles installed. Reload your shell (e.g., 'exec \"\$SHELL\" -l') to apply changes."
+}
+
+main "$@"
+
+# curl -fsSL https://xn--txe.net/init | bash -
