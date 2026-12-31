@@ -36,7 +36,7 @@ main() {
   fi
 
   if command -v git >/dev/null 2>&1 && [[ -d "${target_dir}/.git" ]]; then
-    if [[ -n "$(cd "$target_dir" && git status --porcelain)" ]]; then
+    if [[ -n "$(cd "$target_dir" && git status --porcelain --untracked-files=no)" ]]; then
       echo "Error: '${target_dir}' has uncommitted local changes. Commit/push or remove it first." >&2
       exit 1
     fi
