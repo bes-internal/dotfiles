@@ -82,6 +82,22 @@ main() {
     touch "${home_dir}/.gitconfig"
   fi
 
+  # Copy default htoprc if missing (instead of symlinking, since htop rewrites it
+  # in place). If an older install left a symlink into dotfiles-main, convert it
+  # to a standalone local copy so future htop edits do not dirty ~/dotfiles-main.
+  local htop_dir="${home_dir}/.config/htop"
+  local htoprc="${htop_dir}/htoprc"
+  if [[ -L "$htop_dir" ]] && [[ "$(readlink "$htop_dir")" == *dotfiles-main/.config/htop* ]]; then
+    rm -f -- "$htop_dir"
+  fi
+  if [[ -L "$htoprc" ]] && [[ "$(readlink "$htoprc")" == *dotfiles-main/.config/htop/htoprc* ]]; then
+    rm -f -- "$htoprc"
+    cp -- "${target_dir}/.config/htop/htoprc" "$htoprc"
+  elif [[ ! -e "$htoprc" && ! -L "$htoprc" ]]; then
+    mkdir -p -- "$htop_dir"
+    cp -- "${target_dir}/.config/htop/htoprc" "$htoprc"
+  fi
+
   echo "Dotfiles installed. Reload your shell (e.g., 'exec \"\$SHELL\" -l') to apply changes."
 }
 

@@ -24,6 +24,7 @@ The install script does not install system packages. Make sure the following are
    - symlinks for dotfiles in the repository are created in `$HOME` (respecting `skip`/`recurse` rules in `.dfminstall`);
    - any existing files are backed up to `~/.backup` first, and removed dotfiles are cleaned up as dangling symlinks;
    - shared Git settings are symlinked to `~/.config/git/config`, while `~/.gitconfig` is kept as a local (untracked) file so `git config --global` writes machine-specific overrides there without dirtying `~/dotfiles-main`;
+   - default `htop` config is copied to `~/.config/htop/htoprc` only if missing (not symlinked, since `htop` rewrites it in place; any previous symlink into `dotfiles-main` is converted to a local copy);
    - `. $HOME/.shellrc.load` is appended to your shell's rc file (`~/.bashrc`, `~/.zshrc`, or `~/.profile` for bash on macOS).
 4. `exec "$SHELL" -l` reloads your shell so the updated prompt, aliases, and `.inputrc` take effect.
 
