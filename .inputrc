@@ -16,3 +16,17 @@ set output-meta on
 # Readline used by Bash 4.)
 set skip-completed-text on
 
+# Регистронезависимое автодополнение по Tab
+# Пример: cd doc<Tab> -> cd Documents/
+set completion-ignore-case on
+
+# Считать дефис '-' и подчёркивание '_' эквивалентными при Tab
+# (работает вместе с completion-ignore-case on)
+# Пример: cat my-bac<Tab> -> cat my_backup_script.sh
+set completion-map-case on
+
+# Подсвечивать цветом уже совпавший общий префикс в списке вариантов по Tab,
+# чтобы сразу были видны различающиеся символы
+# Пример: config_dev.yml  config_prod.yml ("config_" выделено цветом)
+set colored-completion-prefix on
+
