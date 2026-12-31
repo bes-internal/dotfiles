@@ -76,6 +76,12 @@ main() {
   fi
   "${target_dir}/dfm" install --verbose
 
+  # Keep ~/.gitconfig as a local regular file so `git config --global` writes
+  # machine-specific settings there instead of dirtying ~/.config/git/config
+  if [[ ! -e "${home_dir}/.gitconfig" && ! -L "${home_dir}/.gitconfig" ]]; then
+    touch "${home_dir}/.gitconfig"
+  fi
+
   echo "Dotfiles installed. Reload your shell (e.g., 'exec \"\$SHELL\" -l') to apply changes."
 }
 
