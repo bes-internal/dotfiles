@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -euox pipefail
 
 GIT_URL="https://github.com/bes-internal/dotfiles.git"
 TAR_URL="https://github.com/bes-internal/dotfiles/archive/refs/heads/main.tar.gz"
@@ -74,7 +74,7 @@ main() {
   if [[ ! -x "${target_dir}/dfm" ]]; then
     chmod +x "${target_dir}/dfm"
   fi
-  "${target_dir}/dfm" install --verbose
+  "${target_dir}/dfm" install
 
   # Keep ~/.gitconfig as a local regular file so `git config --global` writes
   # machine-specific settings there instead of dirtying ~/.config/git/config

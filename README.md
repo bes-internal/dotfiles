@@ -20,7 +20,7 @@ The install script does not install system packages. Make sure the following are
 
 1. The `init` script is downloaded and executed.
 2. If `~/dotfiles-main/.git` already exists and `git` is available, `init` updates it in place (`git fetch --prune` + `git pull --ff-only`, preserving your git remote and refusing to overwrite uncommitted changes). Otherwise, the repository is cloned with `git` (or downloaded as an archive into a temporary directory) and moved into `~/dotfiles-main`.
-3. `~/dotfiles-main/dfm install --verbose` is run:
+3. `~/dotfiles-main/dfm install` is run:
    - symlinks for dotfiles in the repository are created in `$HOME` (respecting `skip`/`recurse` rules in `.dfminstall`);
    - any existing files are backed up to `~/.backup` first, and removed dotfiles are cleaned up as dangling symlinks;
    - shared Git settings are symlinked to `~/.config/git/config`, while `~/.gitconfig` is kept as a local (untracked) file so `git config --global` writes machine-specific overrides there without dirtying `~/dotfiles-main`;
