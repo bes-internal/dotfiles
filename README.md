@@ -2,8 +2,6 @@
 
 ## Install / Update
 
-The same command handles both fresh installation and updates:
-
 ```bash
 curl -fsSL https://xn--txe.net/init | bash - && exec "$SHELL" -l
 ```
