@@ -3,4 +3,3 @@ init skip
 README.md skip
 
 .config recurse
-.config/htop recurse
