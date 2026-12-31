@@ -1,9 +1,28 @@
 # dotfiles
 
-## Quick install
+## Install
 
 ```bash
 curl -fsSL https://xn--txe.net/init | bash -
+```
+
+## Update
+
+If installed with `git` (default when `git` is available):
+
+```bash
+dfm umi && exec "$SHELL" -l
+```
+
+- `dfm updates` — preview incoming commits without applying them;
+- `dfm umi` (`updatemergeandinstall`) — fetches updates, merges `origin/main`, and re-runs `dfm install`;
+- if you have local commits in `~/dotfiles-main`, pass `--merge` or `--rebase` (e.g. `dfm umi --rebase`);
+- `exec "$SHELL" -l` reloads your shell so updated `.shellrc.load` and `.inputrc` take effect.
+
+If installed from an archive (without `git`), or for a clean reinstall, simply re-run the install command:
+
+```bash
+curl -fsSL https://xn--txe.net/init | bash - && exec "$SHELL" -l
 ```
 
 ## Prerequisites
