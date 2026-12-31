@@ -1,5 +1,5 @@
 truecolor on
-truecolors on
+term screen-256color
 startup_message off
 defscrollback 32000
 
