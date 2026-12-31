@@ -26,6 +26,15 @@ alias glh='git --no-pager log -n 30 --decorate --pretty=tformat:"%C(#9f97f3)%ai%
 alias psmem='ps aux | head -1; ps aux | sort -rnk 4'
 alias historyclean='cat /dev/null > ~/.bash_history && history -c && history -w && exit'
 
+# Pass SSH hop depth to remote shells when hopping from an existing SSH or screen/tmux session
+ssh() {
+	if [ -n "${SSH_CONNECTION:-}" ] || [ -n "${SSH_CLIENT:-}" ] || [ -n "${SSH_TTY:-}" ] || [ -n "${STY:-}" ] || [ -n "${TMUX:-}" ]; then
+		LC_SSH_DEPTH=$(( ${LC_SSH_DEPTH:-0} + 1 )) command ssh -o SendEnv=LC_SSH_DEPTH "$@"
+	else
+		command ssh "$@"
+	fi
+}
+
 #################################################################
 if [ -z "${EDITOR:-}" ]; then
 	if command -v nano >/dev/null 2>&1; then
@@ -123,12 +132,43 @@ if [ -n "${BASH_VERSION:-}" ]; then
 		unset __SCREEN_DEPTH __SCREEN_STY
 	fi
 
-	# Detect SSH session (placed before hostname on the input line)
+	# Detect nested SSH hop (hopping via SSH from an existing SSH or screen/tmux session,
+	# NOT a direct primary SSH login from the local workstation).
+	# Uses LC_SSH_DEPTH (forwarded by ssh() when sshd accepts LC_*) plus a zero-config
+	# fallback: TERM=screen*/tmux* with empty STY/TMUX.
 	__ps1_ssh=''
 	__ps1_ssh_plain=''
+	__ps1_ssh_hop=0
+	case "${LC_SSH_DEPTH:-}" in
+		''|*[!0-9]*) __ps1_ssh_depth=0 ;;
+		*) __ps1_ssh_depth="$LC_SSH_DEPTH" ;;
+	esac
 	if [ -n "${SSH_CONNECTION:-}" ] || [ -n "${SSH_CLIENT:-}" ] || [ -n "${SSH_TTY:-}" ]; then
-		__ps1_ssh='\[\033[01;33m\][ssh]\[\033[00m\] '
-		__ps1_ssh_plain='[ssh] '
+		if [ "$__ps1_ssh_depth" -gt 0 ]; then
+			__ps1_ssh_hop=1
+		else
+			case "${TERM:-}" in
+				screen*)
+					if [ -z "${STY:-}" ]; then
+						__ps1_ssh_hop=1
+					fi
+					;;
+				tmux*)
+					if [ -z "${TMUX:-}" ]; then
+						__ps1_ssh_hop=1
+					fi
+					;;
+			esac
+		fi
+	fi
+	if [ "$__ps1_ssh_hop" -eq 1 ]; then
+		if [ "$__ps1_ssh_depth" -ge 2 ]; then
+			__ps1_ssh='\[\033[01;33m\][ssh:'"${__ps1_ssh_depth}"']\[\033[00m\] '
+			__ps1_ssh_plain="[ssh:${__ps1_ssh_depth}] "
+		else
+			__ps1_ssh='\[\033[01;33m\][ssh]\[\033[00m\] '
+			__ps1_ssh_plain='[ssh] '
+		fi
 	fi
 
 	# set window title
@@ -153,7 +193,7 @@ if [ -n "${BASH_VERSION:-}" ]; then
 		__ps1_j=0
 		__ps1_jl=' [jobs:'
 		__ps1_jr=']'
-		PS0='${PS1:$((PS0time=\D{%s}, PS1calc=1, 0)):0}\e[38;5;238m-> \D{%F %T} \D{%Z %s}\e[0m\n'
+		PS0='${PS1:$((PS0time=\D{%s}, PS1calc=1, 0)):0}\e[38;5;238m'"${__ps1_screen}"'-> \D{%F %T} \D{%Z %s}\e[0m\n'
 
 		PS1="${PS1}"'\[\e[38;5;244m\]' # gray
 		PS1="${PS1}${__ps1_screen}"    # screen nesting indicator ('▒', '▒▒', ...)
@@ -174,7 +214,7 @@ if [ -n "${BASH_VERSION:-}" ]; then
 		PS1="${PS1}${__ps1_screen}${__ps1_ssh_plain}"'\u@\h \w \$ '
 	fi
 
-	unset __ps1_screen __ps1_ssh __ps1_ssh_plain
+	unset __ps1_screen __ps1_ssh __ps1_ssh_plain __ps1_ssh_hop __ps1_ssh_depth
 fi
 
 unset use_color
