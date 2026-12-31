@@ -35,31 +35,45 @@ main() {
     exit 1
   fi
 
-  TMP_DIR="$(mktemp -d "${home_dir}/.dotfiles-init.XXXXXX")"
-  trap cleanup EXIT
-
-  if command -v git >/dev/null 2>&1; then
-    git clone "$GIT_URL" "${TMP_DIR}/dotfiles-main"
-  elif command -v tar >/dev/null 2>&1 && command -v gzip >/dev/null 2>&1; then
-    download_archive "$TAR_URL" "${TMP_DIR}/dotfiles.tar.gz"
-    tar -xzf "${TMP_DIR}/dotfiles.tar.gz" -C "$TMP_DIR"
-  elif command -v unzip >/dev/null 2>&1; then
-    download_archive "$ZIP_URL" "${TMP_DIR}/dotfiles.zip"
-    unzip -q "${TMP_DIR}/dotfiles.zip" -d "$TMP_DIR"
+  if command -v git >/dev/null 2>&1 && [[ -d "${target_dir}/.git" ]]; then
+    if [[ -n "$(cd "$target_dir" && git status --porcelain)" ]]; then
+      echo "Error: '${target_dir}' has uncommitted local changes. Commit/push or remove it first." >&2
+      exit 1
+    fi
+    (
+      cd "$target_dir"
+      git fetch --prune
+      git pull --ff-only
+    )
   else
-    echo "Error: git, tar+gzip, or unzip is required to download dotfiles." >&2
-    exit 1
+    TMP_DIR="$(mktemp -d "${home_dir}/.dotfiles-init.XXXXXX")"
+    trap cleanup EXIT
+
+    if command -v git >/dev/null 2>&1; then
+      git clone "$GIT_URL" "${TMP_DIR}/dotfiles-main"
+    elif command -v tar >/dev/null 2>&1 && command -v gzip >/dev/null 2>&1; then
+      download_archive "$TAR_URL" "${TMP_DIR}/dotfiles.tar.gz"
+      tar -xzf "${TMP_DIR}/dotfiles.tar.gz" -C "$TMP_DIR"
+    elif command -v unzip >/dev/null 2>&1; then
+      download_archive "$ZIP_URL" "${TMP_DIR}/dotfiles.zip"
+      unzip -q "${TMP_DIR}/dotfiles.zip" -d "$TMP_DIR"
+    else
+      echo "Error: git, tar+gzip, or unzip is required to download dotfiles." >&2
+      exit 1
+    fi
+
+    if [[ ! -d "${TMP_DIR}/dotfiles-main" ]]; then
+      echo "Error: expected directory '${TMP_DIR}/dotfiles-main' was not created." >&2
+      exit 1
+    fi
+
+    rm -rf -- "$target_dir"
+    mv -- "${TMP_DIR}/dotfiles-main" "$target_dir"
   fi
 
-  if [[ ! -d "${TMP_DIR}/dotfiles-main" ]]; then
-    echo "Error: expected directory '${TMP_DIR}/dotfiles-main' was not created." >&2
-    exit 1
+  if [[ ! -x "${target_dir}/dfm" ]]; then
+    chmod +x "${target_dir}/dfm"
   fi
-
-  rm -rf -- "$target_dir"
-  mv -- "${TMP_DIR}/dotfiles-main" "$target_dir"
-
-  chmod +x "${target_dir}/dfm"
   "${target_dir}/dfm" install --verbose
 
   echo "Dotfiles installed. Reload your shell (e.g., 'exec \"\$SHELL\" -l') to apply changes."
